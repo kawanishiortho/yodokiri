@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="format-detection" content="telephone=no">
+<title>淀川キリスト教病院 予約の確認</title>
+<style>body{background:#f4f8f8;color:#172e35;font:18px/1.7 "Hiragino Sans","Yu Gothic",sans-serif;margin:0}main{max-width:36rem;margin:0 auto;padding:1.2rem}
+h1{font-size:1.5rem;line-height:1.35;margin:.4rem 0 1rem}h2{font-size:1.1rem;margin:1.6rem 0 .3rem}section{background:#fff;padding:1.1rem;border-radius:.65rem}
+.result{background:#e4f3ee;padding:.7rem;font-weight:bold;font-size:1.15rem;margin-top:0}a{color:#005b64}p{margin:.5rem 0}
+button{font:inherit;font-weight:bold;min-height:48px;background:#00646d;color:#fff;border:0;border-radius:.4rem;padding:.5rem 1rem;margin-top:.6rem}button[disabled]{opacity:.5}
+input{font:inherit;font-size:18px;box-sizing:border-box;width:100%;min-height:48px;border:1px solid #819c9e;border-radius:.4rem;padding:.4rem .6rem}</style></head>
+<body><main><h1>淀川キリスト教病院 歯科口腔外科<br>予約の確認</h1><section><div id="naka" aria-live="polite"><p>確かめています…</p></div>
+<form id="mail" hidden novalidate><h2>メールでお知らせ</h2><label for="email">予約日が決まったら、メールでお知らせします</label><input id="email" type="email" autocomplete="email" maxlength="254"><button type="submit">登録する</button><p id="mail-note" role="status"></p></form>
+<h2>受付と持ち物</h2><p>1階の受付（8:00〜11:00）<br>大阪市東淀川区柴島1丁目7番50号</p>
+<p>紹介状、病院からのFAX、マイナ保険証または資格確認書、公費の受給者証・診察券・お薬手帳（お持ちの方）</p>
+<p>病院代表 <a href="tel:0663222250">06-6322-2250</a></p></section>
+<p>しゅういち矯正歯科クリニック <a href="tel:0727586345">072-758-6345</a></p>
+<noscript><p>この画面では確かめられません。072-758-6345 へお電話ください。</p></noscript></main>
+<script>
+"use strict";
+// 古い iPhone でも動くように、新しい書き方は使わない。GAS の URL は公開の時に入れる。患者さんの名前などは、どこにも持たない
+var GAS = "https://script.google.com/macros/s/AKfycbzRWlJayGXDLGnN8rMwAAK1InmcT4RTQMbNjKKSHvESTR2814-6kqaHBsvx7pcExYuN/exec";
+var DENWA = ["p", "072-758-6345 へお電話ください。"];
+var token = "";
+function el(id) { return document.getElementById(id); }
+function put(rows) {
+  var box = el("naka");
+  while (box.firstChild) box.removeChild(box.firstChild);
+  rows.forEach(function (row) { var x = document.createElement(row[0]); x.textContent = row[1]; if (row[2]) x.className = row[2]; if (row[3]) x.addEventListener("click", row[3]); box.appendChild(x); });
+}
+function day(text) { var p = text.slice(0, 10).split("-").map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])); }
+function hi(text) { var d = day(text); return d.getUTCFullYear() + "年" + (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日（" + "日月火水木金土".charAt(d.getUTCDay()) + "）"; }
+function ask(url, options) {  // 端末の Google のログインは送らない（credentials: omit）。20 秒で あきらめる
+  options.credentials = "omit"; options.cache = "no-store"; options.referrerPolicy = "no-referrer";
+  return Promise.race([fetch(url, options).then(function (r) { return r.json(); }),
+    new Promise(function (_, ng) { setTimeout(function () { ng(new Error("time")); }, 20000); })]);
+}
+function calendar(when) {
+  var next = day(when); next.setUTCDate(next.getUTCDate() + 1);
+  var d8 = function (x) { return x.toISOString().slice(0, 10).replace(/-/g, ""); };
+  var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Yodokiri Referral//JA", "BEGIN:VEVENT", "UID:" + d8(day(when)) + "-" + Date.now() + "@yodokiri-referral",
+    "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z"), "DTSTART;VALUE=DATE:" + d8(day(when)), "DTEND;VALUE=DATE:" + d8(next),
+    "SUMMARY:淀川キリスト教病院 歯科口腔外科", "LOCATION:大阪市東淀川区柴島1丁目7番50号", "DESCRIPTION:受付 8:00〜11:00（予約時刻はFAXで確認）", "END:VEVENT", "END:VCALENDAR"];
+  var url = URL.createObjectURL(new Blob([lines.join("\r\n") + "\r\n"], {type: "text/calendar;charset=utf-8"}));
+  var a = document.createElement("a"); a.href = url; a.download = "yodokiri.ics"; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+}
+function show() {
+  var m = /^#(?:t=)?(q[a-f0-9]{32})$/.exec(location.hash); token = m ? m[1] : ""; el("mail").hidden = true;
+  if (!token) return put([["p", "予約情報が見つかりません。紙の QR を、もう一度読んでください。", "result"], DENWA]);
+  put([["p", "確かめています…"]]);
+  ask(GAS + "?t=" + token + "&json=1", {}).then(function (r) {
+    if (r.state === "waiting") {
+      put([["p", "病院からの回答待ち", "result"], ["p", "当院でFAXを確認したあと、予約日を表示します。"], ["h2", "希望日"]].concat(r.wishes.map(function (d, i) { return ["p", "第" + (i + 1) + "希望　" + hi(d) + " 午前"]; })));
+      el("mail").hidden = false;
+    } else if (r.state === "confirmed") {
+      put([["p", "予約日　" + hi(r.confirmed) + (r.confirmed.length > 10 ? " " + r.confirmed.slice(11) : ""), "result"], ["p", "受付時間は8:00〜11:00です。予約時刻はお手元のFAXでご確認ください。"], ["button", "カレンダーに追加", "", function () { calendar(r.confirmed); }]]);
+    } else if (r.state === "expired") put([["p", "この QR の期限が切れました。", "result"], DENWA]);
+    else if (r.state === "none") put([["p", "予約情報が見つかりません。申込み直後は、時間をおいて再度お試しください。", "result"], DENWA]);
+    else throw new Error("state");
+  }).catch(function () { put([["p", "ただいま予約情報を確認できません。", "result"], DENWA, ["button", "もう一度確かめる", "", show]]); });
+}
+el("mail").addEventListener("submit", function (event) {
+  event.preventDefault();
+  var mail = el("email").value.trim(), note = el("mail-note"), b = event.target.querySelector("button");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { note.textContent = "メールアドレスを確かめてください。"; return; }
+  b.disabled = true; note.textContent = "登録しています…";
+  ask(GAS, {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body: "json=1&t=" + token + "&email=" + encodeURIComponent(mail)}).then(function (r) {
+    if (!r.ok) throw new Error("ng");
+    note.textContent = "登録しました。予約日が決まったら、メールでお知らせします。";
+  }).catch(function () { b.disabled = false; note.textContent = "登録できませんでした。もう一度押すか、072-758-6345 へお電話ください。"; });
+});
+window.addEventListener("hashchange", show); show();
+</script></body></html>
