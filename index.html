@@ -6,8 +6,16 @@
 h1{font-size:1.5rem;line-height:1.35;margin:.4rem 0 1rem}h2{font-size:1.1rem;margin:1.6rem 0 .3rem}section{background:#fff;padding:1.1rem;border-radius:.65rem}
 .result{background:#e4f3ee;padding:.7rem;font-weight:bold;font-size:1.15rem;margin-top:0}a{color:#005b64}p{margin:.5rem 0}
 button{font:inherit;font-weight:bold;min-height:48px;background:#00646d;color:#fff;border:0;border-radius:.4rem;padding:.5rem 1rem;margin-top:.6rem}button[disabled]{opacity:.5}
-input{font:inherit;font-size:18px;box-sizing:border-box;width:100%;min-height:48px;border:1px solid #819c9e;border-radius:.4rem;padding:.4rem .6rem}</style></head>
-<body><main><h1>淀川キリスト教病院 歯科口腔外科<br>予約の確認</h1><section><div id="naka" aria-live="polite"><p>確かめています…</p></div>
+input{font:inherit;font-size:18px;box-sizing:border-box;width:100%;min-height:48px;border:1px solid #819c9e;border-radius:.4rem;padding:.4rem .6rem}
+.kimari{white-space:pre-line;text-align:center;font-size:1.35rem;line-height:1.5}.kimari:first-line{font-size:1rem}
+#dankai{display:flex;list-style:none;margin:.2rem 0 1rem;padding:0}#dankai[hidden]{display:none}
+#dankai li{flex:1 1 0;min-width:0;position:relative;text-align:center;font-size:.72rem;line-height:1.35;color:#5b6f74}
+#dankai li:before{content:"";position:absolute;top:.8rem;left:-50%;width:100%;height:4px;background:#d3dfe0}#dankai li:first-child:before{display:none}
+#dankai b{display:block;position:relative;z-index:1;box-sizing:border-box;width:1.8rem;height:1.8rem;line-height:1.5rem;margin:0 auto .3rem;border-radius:50%;border:3px solid #d3dfe0;background:#fff;font-size:.85rem}
+#dankai .sumi,#dankai .ima{color:#172e35;font-weight:bold}#dankai .sumi:before,#dankai .ima:before{background:#00646d}
+#dankai .sumi b{background:#00646d;border-color:#00646d;color:#fff}#dankai .ima b{border-color:#00646d;color:#00646d;box-shadow:0 0 0 4px #cfe7e3}
+#dankai span{display:block;white-space:nowrap}</style></head>
+<body><main><h1>淀川キリスト教病院 歯科口腔外科<br>予約の確認</h1><section><ol id="dankai" aria-label="予約の進み具合" hidden></ol><div id="naka" aria-live="polite"><p>確かめています…</p></div>
 <form id="mail" hidden novalidate><h2>メールでお知らせ</h2><label for="email">予約日が決まったら、メールでお知らせします</label><input id="email" type="email" autocomplete="email" maxlength="254"><button type="submit">登録する</button><p id="mail-note" role="status"></p></form>
 <h2>受付と持ち物</h2><p>1階の受付（8:00〜11:00）<br>大阪市東淀川区柴島1丁目7番50号</p>
 <p>紹介状、病院からのFAX、マイナ保険証または資格確認書、公費の受給者証・診察券・お薬手帳（お持ちの方）</p>
@@ -25,6 +33,21 @@ function put(rows) {
   var box = el("naka");
   while (box.firstChild) box.removeChild(box.firstChild);
   rows.forEach(function (row) { var x = document.createElement(row[0]); x.textContent = row[1]; if (row[2]) x.className = row[2]; if (row[3]) x.addEventListener("click", row[3]); box.appendChild(x); });
+}
+// 進み具合。done＝終わった段の数。次の段が「いま」
+function steps(done) {
+  var box = el("dankai"), names = [["当院で", "受付"], ["病院へ", "申込み"], ["病院の", "返事"], ["予約", "決定"]];
+  while (box.firstChild) box.removeChild(box.firstChild);
+  names.forEach(function (n, i) {
+    var li = document.createElement("li"), b = document.createElement("b");
+    li.className = i < done ? "sumi" : i === done ? "ima" : "";
+    b.textContent = i < done ? "✓" : i + 1; li.appendChild(b);
+    n.forEach(function (t) { var x = document.createElement("span"); x.textContent = t; li.appendChild(x); });
+    if (i === done) li.setAttribute("aria-current", "step");
+    li.setAttribute("aria-label", n.join("") + (i < done ? " 済み" : i === done ? " いまここ" : " これから"));
+    box.appendChild(li);
+  });
+  box.hidden = !done;
 }
 function day(text) { var p = text.slice(0, 10).split("-").map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])); }
 function hi(text) { var d = day(text); return d.getUTCFullYear() + "年" + (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日（" + "日月火水木金土".charAt(d.getUTCDay()) + "）"; }
@@ -44,15 +67,17 @@ function calendar(when) {
   setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
 }
 function show() {
-  var m = /^#(?:t=)?(q[a-f0-9]{32})$/.exec(location.hash); token = m ? m[1] : ""; el("mail").hidden = true;
+  var m = /^#(?:t=)?(q[a-f0-9]{32})$/.exec(location.hash); token = m ? m[1] : ""; el("mail").hidden = true; steps(0);
   if (!token) return put([["p", "予約情報が見つかりません。紙の QR を、もう一度読んでください。", "result"], DENWA]);
   put([["p", "確かめています…"]]);
   ask(GAS + "?t=" + token + "&json=1", {}).then(function (r) {
     if (r.state === "waiting") {
-      put([["p", "病院からの回答待ち", "result"], ["p", "当院でFAXを確認したあと、予約日を表示します。"], ["h2", "希望日"]].concat(r.wishes.map(function (d, i) { return ["p", "第" + (i + 1) + "希望　" + hi(d) + " 午前"]; })));
+      steps(2);
+      put([["p", "病院の返事を待っています", "result"], ["p", "病院から返事が届くと、ここに予約の日時が出ます。"], ["h2", "希望日"]].concat(r.wishes.map(function (d, i) { return ["p", "第" + (i + 1) + "希望　" + hi(d) + " 午前"]; })));
       el("mail").hidden = false;
     } else if (r.state === "confirmed") {
-      put([["p", "予約日　" + hi(r.confirmed) + (r.confirmed.length > 10 ? " " + r.confirmed.slice(11) : ""), "result"], ["p", "受付時間は8:00〜11:00です。予約時刻はお手元のFAXでご確認ください。"], ["button", "カレンダーに追加", "", function () { calendar(r.confirmed); }]]);
+      steps(4);
+      put([["p", "予約日\n" + hi(r.confirmed) + (r.confirmed.length > 10 ? "\n" + r.confirmed.slice(11) : ""), "result kimari"], ["p", "受付時間は8:00〜11:00です。予約時刻はお手元のFAXでご確認ください。"], ["button", "カレンダーに追加", "", function () { calendar(r.confirmed); }]]);
     } else if (r.state === "expired") put([["p", "この QR の期限が切れました。", "result"], DENWA]);
     else if (r.state === "none") put([["p", "予約情報が見つかりません。申込み直後は、時間をおいて再度お試しください。", "result"], DENWA]);
     else throw new Error("state");
