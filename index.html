@@ -24,9 +24,9 @@ a[href^="tel:"]{white-space:nowrap}[hidden]{display:none!important}</style></hea
 <fieldset><legend>患者さんの生年月日（西暦）</legend><div class="hi"><input id="nen" type="text" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="年" placeholder="2010">年<input id="tsuki" type="text" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="月">月<input id="hi" type="text" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="日">日</div></fieldset>
 <button type="submit">予約を見る</button><p id="kagi-note" role="alert"></p><p>番号が分からない時は、下の番号へお電話ください。</p></form></section>
 <section id="naiyo" hidden><ol id="dankai" aria-label="予約の進み具合" hidden></ol><div id="naka" aria-live="polite"><p>確かめています…</p></div>
-<form id="mail" hidden novalidate><h2>メールでお知らせ</h2><label for="email">予約日が決まったら、メールでお知らせします</label><input id="email" type="email" autocomplete="email" maxlength="254"><button type="submit">登録する</button><p id="mail-note" role="status"></p></form>
+<form id="mail" hidden novalidate><h2>メールでお知らせ</h2><div id="mail-sumi" hidden><p class="result" id="mail-saki"></p><p>予約日が決まったら、メールでお知らせします。確認のメールが届いていない時は、アドレスを直してください。</p><button type="button" id="mail-naosu">アドレスを直す</button></div><div id="mail-ireru"><p>予約日が決まったら、メールでお知らせします。<br><b>登録すると確認のメールが届き、本登録になります。</b></p><label for="email">メールアドレス</label><input id="email" type="email" autocomplete="email" maxlength="254"><button type="submit">登録する</button></div><p id="mail-note" role="status"></p></form>
 <h2>持ち物</h2><p>紹介状、病院からのFAX、マイナ保険証または資格確認書、公費の受給者証・診察券・お薬手帳（お持ちの方）</p>
-<h2>病院の連絡先</h2><p>病院代表 <a href="tel:0663222250">06-6322-2250</a><br>大阪市東淀川区柴島1丁目7番50号</p></section>
+<h2>病院の連絡先</h2><p>淀川キリスト教病院<br><a href="tel:0663222250">06-6322-2250</a><br>大阪市東淀川区柴島1丁目7番50号</p></section>
 <p>このページを出している所<br>しゅういち矯正歯科クリニック <a href="tel:0727586345">072-758-6345</a></p>
 <noscript><p>この画面では確かめられません。上の番号へお電話ください。</p></noscript></main>
 <script>
@@ -124,7 +124,7 @@ function show(r) {   // 合った時だけ来る
     if (r.state === "waiting") {
       steps(2);
       put([["p", "病院の返事を待っています", "result"], ["p", "病院から返事が届くと、ここに予約の日時が出ます。"], ["h2", "希望日"]].concat(r.wishes.map(function (d, i) { return ["p", "第" + (i + 1) + "希望　" + hi(d) + " 午前"]; })));
-      el("mail").hidden = false;
+      mailView(r.mail); el("mail").hidden = false;
     } else if (r.state === "confirmed") {
       steps(4);
       var papers = r.papers || [];
@@ -153,15 +153,19 @@ el("kagi").querySelector("form").addEventListener("submit", function (event) {
   }).catch(function () { note.textContent = "ただいま確かめられません。少し時間をおいて、もう一度押してください。"; }).then(function () { b.disabled = false; });
 });
 window.addEventListener("pageshow", function (event) { if (event.persisted) start(); });   // 「戻る」で前の画面を出さない
+// 登録済みなら、登録先を出す。まだなら、入れる所を出す
+function mailView(saki) { el("mail-sumi").hidden = !saki; el("mail-ireru").hidden = !!saki; el("mail-saki").textContent = saki ? "登録済み　" + saki : ""; el("mail").querySelector("[type=submit]").disabled = false; }
+el("mail-naosu").addEventListener("click", function () { mailView(""); el("email").value = ""; el("mail-note").textContent = ""; el("email").focus(); });
 el("mail").addEventListener("submit", function (event) {
   event.preventDefault();
-  var mail = el("email").value.trim(), note = el("mail-note"), b = event.target.querySelector("button");
+  var mail = el("email").value.trim(), note = el("mail-note"), b = event.target.querySelector("[type=submit]");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { note.textContent = "メールアドレスを確かめてください。"; return; }
   b.disabled = true; note.textContent = "登録しています…";
   send({email: mail, pass: pass}).then(function (r) {
     if (r.state === "locked") { b.disabled = false; note.textContent = ""; gate("時間がたったので、もう一度入れてください。"); return; }
+    if (r.state === "many") { b.disabled = false; note.textContent = "何度も登録したため、この画面ではもう登録できません。下のしゅういち矯正歯科へお電話ください。"; return; }
     if (!r.ok) throw new Error("ng");
-    note.textContent = "登録しました。予約日が決まったら、メールでお知らせします。";
+    mailView(r.mail); note.textContent = "確認のメールを送りました。届いたら本登録です。届かない時は、迷惑メールの中も見てください。";
   }).catch(function () { b.disabled = false; note.textContent = "登録できませんでした。もう一度押すか、下の番号へお電話ください。"; });
 });
 window.addEventListener("hashchange", start); start();
